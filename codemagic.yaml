@@ -1,0 +1,26 @@
+workflows:
+  mcmetal-ios:
+    name: Build libmcmetal (iOS) + repack jar
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+      vars:
+        # Upstream source of the mod (Apache-2.0)
+        REPO_URL: "https://github.com/GaelQuinta/minecraft-metal-shaders.git"
+        # Optional: tag / branch to build. Empty = default branch.
+        REPO_REF: ""
+        # Jar that contains the macOS libmcmetal.dylib (commit it next to this file)
+        INPUT_JAR: "metal-shaders-2_0_1-alpha.jar"
+        # Optional: only used if INPUT_JAR is not in the repo
+        JAR_URL: ""
+    scripts:
+      - name: Build iOS dylib and repack jar
+        script: |
+          chmod +x build_ios_dylib.sh
+          ./build_ios_dylib.sh 2>&1 | tee build.log
+          test "${PIPESTATUS[0]}" -eq 0
+    artifacts:
+      - dist/*.jar
+      - dist/*.dylib
+      - build.log
