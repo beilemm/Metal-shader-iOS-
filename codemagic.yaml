@@ -1,0 +1,36 @@
+workflows:
+  metal-shaders-ios:
+    name: Metal Shaders iOS dylib
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Build iOS dylib + repack jar
+        script: |
+          set -u
+          SRC=metal/src/main/native
+          OUT=build-ios
+          mkdir -p $OUT/obj $OUT/natives
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          FAIL=0
+          # iOS patches: macOS-only Metal/CAMetalLayer APIs
+          sed -i '' 's/if (maximize) ctx->device.shouldMaximizeConcurrentCompilation = YES;/(void) maximize;/' $SRC/mccompile.m
+          sed -i '' 's/layer.displaySyncEnabled = (vsync \& 1) != 0;/;/' $SRC/mcmetal.m
+          for f in mcmetal.m mclod.m lodseam.m lodmesh.c lodnoise.c rec.m mcown.m mccap.m mcshade.m mcshadow.m mcwater.m mcvl.m mctaa.m mcdynlight.m mcxdr.m mcclouds.m mccompile.m; do
+            xcrun --sdk iphoneos clang -fno-objc-arc -O2 -w -arch arm64 -isysroot "$SDK" -miphoneos-version-min=17.0 \
+              -c $SRC/$f -o $OUT/obj/$f.o > $OUT/obj/$f.log 2>&1 || { FAIL=1; echo "FAILED: $f"; }
+          done
+          echo "=========== ERRORS ==========="
+          grep -h -A3 "error:" $OUT/obj/*.log | head -80
+          echo "=========== END ERRORS ==========="
+          [ $FAIL = 0 ] || exit 1
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=17.0 \
+            -dynamiclib -install_name @rpath/libmcmetal.dylib \
+            -framework UIKit -framework CoreGraphics -framework CoreVideo -framework Foundation -framework Metal -framework QuartzCore \
+            -o $OUT/natives/libmcmetal.dylib $OUT/obj/*.o 2>&1 | tail -40
+          cp base/metal-shaders-2.0.1-alpha.jar $OUT/metal-shaders-2.0.1-alpha-ios.jar
+          (cd $OUT && zip -u metal-shaders-2.0.1-alpha-ios.jar natives/libmcmetal.dylib)
+    artifacts:
+      - build-ios/natives/libmcmetal.dylib
+      - build-ios/*.jar
