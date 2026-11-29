@@ -7,7 +7,7 @@ workflows:
       xcode: latest
     scripts:
       - name: Build iOS dylib + repack jar
-        script: ./ios/build_ios.sh
+        script: bash ios/build_ios.sh
     artifacts:
       - build-ios/natives/libmcmetal.dylib
       - build-ios/*.jar
