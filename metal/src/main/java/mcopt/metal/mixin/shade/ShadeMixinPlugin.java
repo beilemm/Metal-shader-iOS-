@@ -1,0 +1,69 @@
+/*
+ * Copyright 2026 mcopt-shade contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package mcopt.metal.mixin.shade;
+
+import java.util.List;
+import java.util.Set;
+import org.objectweb.asm.tree.ClassNode;
+import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
+import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
+
+/**
+ * Native shading's mixins apply only with -Dmcopt.shade=true (mcopt.metal.shade.Shade.ENABLED): without it the game is
+ * byte-for-byte what it is without them. Also registers the shaded MSL early, before any pipeline compiles.
+ */
+public final class ShadeMixinPlugin implements IMixinConfigPlugin {
+	static {
+		mcopt.metal.Profile.apply(); // before any flag is read
+		mcopt.metal.shade.Shade.init();
+	}
+
+	@Override
+	public void onLoad(String mixinPackage) {
+	}
+
+	@Override
+	public String getRefMapperConfig() {
+		return null;
+	}
+
+	@Override
+	public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+		// mcopt 0.3 port: vanilla's face shade off in meshing only once the terrain shader lights faces itself (P2)
+		if (mixinClassName.endsWith(".ShadeFaceShadeMixin")) return mcopt.metal.shade.Shade.ENABLED && mcopt.metal.shade.terrain.ShadeTerrain.LIT;
+		// (1.2.1) the pause menu's "Shaders..." stays with the shaders off (to turn them back on), whenever mcopt's Metal runs
+		if (mixinClassName.endsWith(".ShadePauseScreenMixin")) return mcopt.metal.shade.Shade.ENABLED
+			|| Boolean.parseBoolean(System.getProperty("mcopt.metal", "true")) && !"false".equals(System.getProperty("mcopt.shade.settingsButton"));
+		return mcopt.metal.shade.Shade.ENABLED;
+	}
+
+	@Override
+	public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
+	}
+
+	@Override
+	public List<String> getMixins() {
+		return null;
+	}
+
+	@Override
+	public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+	}
+
+	@Override
+	public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
+	}
+}
